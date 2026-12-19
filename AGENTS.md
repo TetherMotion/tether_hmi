@@ -36,11 +36,12 @@ cmake --build build -j8          # ≤ -j8, limited RAM
 
 - Deps are optional and silently degrade: without freetype2/harfbuzz/
   libpng/vulkan/shaderc only `hmi_font_metrics` builds; without SDL2
-  windowed mode is disabled; without the Tether package `hmi_remote`
-  is skipped.
-- `hmi_remote` needs `find_package(Tether)` — install Tether first
-  (`cmake --install <tether-build> --prefix ~/.local/tether`) and pass
-  `-DTether_DIR=$HOME/.local/tether/lib/cmake/Tether`.
+  windowed mode is disabled; without Tether `hmi_remote` is skipped.
+- `hmi_remote` needs `find_package(Tether)`. A sibling `../Tether/build`
+  is auto-detected (Tether exports targets into its build tree); an
+  installed package works via `-DTether_DIR=<prefix>/lib/cmake/Tether`.
+  Installed Tether shared libs carry `$ORIGIN` rpath, so transitive
+  deps (slipspeed/automation/common) resolve on their own.
 - No test suite in this repo. Parity coverage lives in TetherWebUI:
   `src/hmi/parity.test.ts` (vitest) diffs SVG vs `hmi_vulkan` pixels;
   locate the binary via `HMI_VULKAN_BIN` or the `../TetherHMI/build/bin`

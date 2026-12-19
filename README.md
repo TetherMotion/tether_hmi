@@ -33,7 +33,10 @@ cmake -B build
 cmake --build build -j8
 ```
 
-`hmi_remote` additionally needs the Tether package installed:
+`hmi_remote` additionally needs Tether's IO libraries. With a sibling
+Tether checkout it is picked up automatically from `../Tether/build`
+(Tether exports its targets into the build tree). Otherwise install
+Tether and point at the package:
 
 ```bash
 cmake --install ~/dev/Tether/build --prefix ~/.local/tether

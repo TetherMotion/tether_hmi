@@ -106,8 +106,13 @@ if(HMI_FT_FOUND AND HMI_HB_FOUND AND HMI_PNG_FOUND AND Threads_FOUND
     target_link_libraries(hmi_vulkan PRIVATE tether_hmi)
     target_include_directories(hmi_vulkan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
-    # remote live HMI over Tether IO — needs the Tether package
-    # (find_package(Tether); install Tether first or pass -DTether_DIR=).
+    # remote live HMI over Tether IO — needs the Tether package.
+    # Auto-detect a sibling Tether build tree (../Tether/build exports
+    # TetherTargets.cmake since the build-tree export was added); an
+    # installed package also works via -DTether_DIR=<prefix>/lib/cmake/Tether.
+    if(NOT Tether_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build/TetherConfig.cmake")
+        set(Tether_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build")
+    endif()
     find_package(Tether QUIET)
     if(Tether_FOUND)
         # exported targets are the real (non-alias) variant names;
@@ -122,23 +127,27 @@ if(HMI_FT_FOUND AND HMI_HB_FOUND AND HMI_PNG_FOUND AND Threads_FOUND
             endif()
         endforeach()
         add_executable(hmi_remote apps/hmi_remote.cpp)
-        # --no-as-needed: Tether's installed shared libs carry no $ORIGIN
-        # rpath, so the io_protocol→{slipspeed,automation,common} deps only
-        # resolve if they stay direct NEEDED entries of this binary.
         target_link_libraries(hmi_remote PRIVATE
-            -Wl,--no-as-needed
             tether_hmi ${TETHER_HMI_tether_io_protocol}
             ${TETHER_HMI_tether_common} Threads::Threads)
         target_include_directories(hmi_remote PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src)
         # imported Tether shared libs live outside the build tree —
         # point the runtime linker at them so build/bin/hmi_remote runs.
-        # Tether_DIR = <prefix>/lib/cmake/Tether → libs in <prefix>/lib.
-        get_filename_component(_tether_cmake_dir "${Tether_DIR}" ABSOLUTE)
-        cmake_path(GET _tether_cmake_dir PARENT_PATH _tether_lib_dir)
-        cmake_path(GET _tether_lib_dir PARENT_PATH _tether_lib_dir)
-        set_target_properties(hmi_remote PROPERTIES
-            BUILD_RPATH "${_tether_lib_dir}")
+        # Two layouts: install <prefix>/lib/cmake/Tether -> libs in
+        # <prefix>/lib; build tree <build> -> libs in <build>/lib.
+        set(_tether_lib_dir "")
+        foreach(_cand IN ITEMS "${Tether_DIR}/../.." "${Tether_DIR}/lib")
+            file(GLOB _probe "${_cand}/libtether_common_*")
+            if(_probe)
+                set(_tether_lib_dir "${_cand}")
+            endif()
+        endforeach()
+        if(_tether_lib_dir)
+            cmake_path(NORMAL_PATH _tether_lib_dir)
+            set_target_properties(hmi_remote PROPERTIES
+                BUILD_RPATH "${_tether_lib_dir}")
+        endif()
     else()
         message(STATUS "Tether package not found; skipping hmi_remote "
                        "(install Tether or pass -DTether_DIR=<prefix>/lib/cmake/Tether)")
