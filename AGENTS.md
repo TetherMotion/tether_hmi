@@ -1,0 +1,66 @@
+# AGENTS.md — TetherHMI
+
+Native HMI client for the TetherWebUI HMI scene IR (Vulkan backend +
+glyb glyph engine). Extracted from `Tether/examples/` — the C++ side
+of the web⇄native parity contract whose source of truth lives in
+`TetherWebUI/src/hmi/`.
+
+## Layout
+
+- `src/` — shared library code (`tether_hmi` static lib +
+  `tether_hmi_glyb` text stack):
+  - `HmiScene.hpp` — C++ model/parser of the scene IR (mirror of
+    `TetherWebUI/src/hmi/scene.ts`)
+  - `HmiVulkan.hpp/.cpp` — Vulkan renderer (`HmiRenderer`), glyb/FreeType
+    + HarfBuzz text atlas, optional SDL2 windowed swapchain
+    (`TETHER_HMI_SDL2`)
+  - `HmiWidgets.hpp` — widget scene builders (mirror of `widgets.ts`)
+  - `HmiAuto.hpp/.cpp` — catalog→screen auto-generation (mirror of
+    `autoscreen.ts`)
+  - `hmi_msdf_stub.cpp` — stub for glyb's unused MSDF renderer vtable
+- `apps/` — CLIs: `hmi_vulkan` (scene JSON→PPM), `hmi_remote`
+  (Tether IO live client), `hmi_font_metrics` (→ `font-atlas.ts`)
+- `dependencies/glyb` — glyb submodule (pinned; fork at
+  github.com/ulikoehler/glyb). Only `third_party/glm` submodule is
+  initialized — the rest of glyb's third_party is unused.
+
+## Build & test
+
+```bash
+cmake -B build
+cmake --build build -j8          # ≤ -j8, limited RAM
+./build/bin/hmi_vulkan scene.json out.ppm --scale 2 --font /path/to.ttf
+```
+
+- Deps are optional and silently degrade: without freetype2/harfbuzz/
+  libpng/vulkan/shaderc only `hmi_font_metrics` builds; without SDL2
+  windowed mode is disabled; without the Tether package `hmi_remote`
+  is skipped.
+- `hmi_remote` needs `find_package(Tether)` — install Tether first
+  (`cmake --install <tether-build> --prefix ~/.local/tether`) and pass
+  `-DTether_DIR=$HOME/.local/tether/lib/cmake/Tether`.
+- No test suite in this repo. Parity coverage lives in TetherWebUI:
+  `src/hmi/parity.test.ts` (vitest) diffs SVG vs `hmi_vulkan` pixels;
+  locate the binary via `HMI_VULKAN_BIN` or the `../TetherHMI/build/bin`
+  sibling default.
+
+## Regenerating font-atlas.ts
+
+`TetherWebUI/src/hmi/font-atlas.ts` is generated — do not edit by hand:
+
+```bash
+./build/bin/hmi_font_metrics ../TetherWebUI/src/hmi/font-atlas.ts
+```
+
+Requires DejaVu Sans Mono at
+`/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf` (pass a font path
+as argv[2] otherwise). Web (`hmiTextWidth`) and native text anchoring
+must use the same glyb/HarfBuzz advances or the parity test breaks.
+
+## Mirror discipline
+
+`HmiScene.hpp`, `HmiWidgets.hpp`, `HmiAuto.*` are hand-mirrors of
+TetherWebUI `src/hmi/{scene,widgets,autoscreen}.ts`. Any IR/widget/
+auto-screen change must land in BOTH repos; the parity test and the
+scene-JSON contract are the guard rails. The C++ builders emit the
+same JSON document shape — keep op names/fields identical.

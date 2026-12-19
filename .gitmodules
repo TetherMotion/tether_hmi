@@ -1,0 +1,3 @@
+[submodule "dependencies/glyb"]
+	path = dependencies/glyb
+	url = https://github.com/ulikoehler/glyb.git
