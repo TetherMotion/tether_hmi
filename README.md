@@ -24,8 +24,11 @@ System deps (pkg-config): `freetype2`, `harfbuzz`, `libpng`, `vulkan`,
 `hmi_remote --window`), Tether package (`hmi_remote` only).
 
 ```bash
-git clone --recurse-submodules https://github.com/TetherMotion/tether_hmi.git
+git clone https://github.com/TetherMotion/tether_hmi.git
 cd tether_hmi
+# glyb needs only its glm submodule (the rest of third_party is unused)
+git submodule update --init dependencies/glyb
+git -C dependencies/glyb submodule update --init third_party/glm
 cmake -B build
 cmake --build build -j8
 ```

@@ -42,7 +42,8 @@ set(GLYB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/glyb")
 if(NOT EXISTS "${GLYB_DIR}/src/font.cc")
     message(FATAL_ERROR
         "glyb submodule not checked out at ${GLYB_DIR}; "
-        "run: git submodule update --init --recursive")
+        "run: git submodule update --init dependencies/glyb && "
+        "git -C dependencies/glyb submodule update --init third_party/glm")
 endif()
 
 # ---------------------------------------------------------------------------

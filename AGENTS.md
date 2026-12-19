@@ -21,8 +21,10 @@ of the web⇄native parity contract whose source of truth lives in
 - `apps/` — CLIs: `hmi_vulkan` (scene JSON→PPM), `hmi_remote`
   (Tether IO live client), `hmi_font_metrics` (→ `font-atlas.ts`)
 - `dependencies/glyb` — glyb submodule (pinned; fork at
-  github.com/ulikoehler/glyb). Only `third_party/glm` submodule is
-  initialized — the rest of glyb's third_party is unused.
+  github.com/ulikoehler/glyb). Init with
+  `git submodule update --init dependencies/glyb` then
+  `git -C dependencies/glyb submodule update --init third_party/glm` —
+  only glm is needed; the other ten third_party submodules are unused.
 
 ## Build & test
 
