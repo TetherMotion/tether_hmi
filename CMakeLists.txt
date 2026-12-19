@@ -17,14 +17,44 @@
 cmake_minimum_required(VERSION 3.24)
 project(tether_hmi VERSION 0.1.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# --- Tether module bootstrap -------------------------------------------------
+# TetherModule.cmake ships in the Tether source tree (cmake/) and inside
+# the Tether package (${Tether_DIR}/TetherModule.cmake — identical path in
+# build-tree and install layouts). Prefer the sibling source copy: it
+# works even before Tether itself is configured or built.
+set(_tether_module_cmake "")
+foreach(_cand IN ITEMS "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/cmake/TetherModule.cmake")
+    if(EXISTS "${_cand}")
+        set(_tether_module_cmake "${_cand}")
+    endif()
+endforeach()
+if(NOT _tether_module_cmake)
+    if(NOT Tether_DIR)
+        foreach(_d IN ITEMS "$ENV{TETHER_DIR}"
+                             "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build")
+            if(EXISTS "${_d}/TetherConfig.cmake")
+                set(Tether_DIR "${_d}")
+            endif()
+        endforeach()
+    endif()
+    find_package(Tether QUIET)
+    if(Tether_FOUND)
+        set(_tether_module_cmake "${Tether_DIR}/TetherModule.cmake")
+    endif()
+endif()
+if(_tether_module_cmake AND EXISTS "${_tether_module_cmake}")
+    include("${_tether_module_cmake}")
+    tether_module_setup()
+else()
+    # no Tether checkout/package around — degraded standalone build
+    # (hmi_vulkan + hmi_font_metrics still work; hmi_remote is skipped)
+    set(CMAKE_CXX_STANDARD 23)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
 
 include(GNUInstallDirs)
-
-# binaries land in build/bin/ (matches the TetherWebUI parity-test default)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 find_package(PkgConfig QUIET)
 find_package(Threads QUIET)
@@ -107,50 +137,37 @@ if(HMI_FT_FOUND AND HMI_HB_FOUND AND HMI_PNG_FOUND AND Threads_FOUND
     target_include_directories(hmi_vulkan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     # remote live HMI over Tether IO — needs the Tether package.
-    # Auto-detect a sibling Tether build tree (../Tether/build exports
-    # TetherTargets.cmake since the build-tree export was added); an
-    # installed package also works via -DTether_DIR=<prefix>/lib/cmake/Tether.
-    if(NOT Tether_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build/TetherConfig.cmake")
-        set(Tether_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build")
+    # Resolution: -DTether_DIR / $TETHER_DIR / ../Tether/build (sibling
+    # build tree) / installed package via CMAKE_PREFIX_PATH.
+    if(NOT Tether_FOUND)
+        if(NOT Tether_DIR)
+            foreach(_d IN ITEMS "$ENV{TETHER_DIR}"
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/../Tether/build")
+                if(EXISTS "${_d}/TetherConfig.cmake")
+                    set(Tether_DIR "${_d}")
+                endif()
+            endforeach()
+        endif()
+        find_package(Tether QUIET)
     endif()
-    find_package(Tether QUIET)
     if(Tether_FOUND)
-        # exported targets are the real (non-alias) variant names;
-        # pick whichever flavor the Tether build produced.
-        foreach(_base IN ITEMS tether_io_protocol tether_common)
-            if(TARGET Tether::${_base}_shared)
-                set(TETHER_HMI_${_base} Tether::${_base}_shared)
-            elseif(TARGET Tether::${_base}_static)
-                set(TETHER_HMI_${_base} Tether::${_base}_static)
-            else()
-                message(FATAL_ERROR "Tether::${_base}_* target not found")
-            endif()
-        endforeach()
+        include("${Tether_DIR}/TetherModule.cmake")
+        tether_pick_variants(TETHER_HMI_IO tether_io_protocol tether_common)
         add_executable(hmi_remote apps/hmi_remote.cpp)
         target_link_libraries(hmi_remote PRIVATE
-            tether_hmi ${TETHER_HMI_tether_io_protocol}
-            ${TETHER_HMI_tether_common} Threads::Threads)
+            tether_hmi ${TETHER_HMI_IO} Threads::Threads)
         target_include_directories(hmi_remote PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src)
         # imported Tether shared libs live outside the build tree —
         # point the runtime linker at them so build/bin/hmi_remote runs.
-        # Two layouts: install <prefix>/lib/cmake/Tether -> libs in
-        # <prefix>/lib; build tree <build> -> libs in <build>/lib.
-        set(_tether_lib_dir "")
-        foreach(_cand IN ITEMS "${Tether_DIR}/../.." "${Tether_DIR}/lib")
-            file(GLOB _probe "${_cand}/libtether_common_*")
-            if(_probe)
-                set(_tether_lib_dir "${_cand}")
-            endif()
-        endforeach()
+        tether_lib_dir(_tether_lib_dir)
         if(_tether_lib_dir)
-            cmake_path(NORMAL_PATH _tether_lib_dir)
             set_target_properties(hmi_remote PROPERTIES
                 BUILD_RPATH "${_tether_lib_dir}")
         endif()
     else()
         message(STATUS "Tether package not found; skipping hmi_remote "
-                       "(install Tether or pass -DTether_DIR=<prefix>/lib/cmake/Tether)")
+                       "(sibling ../Tether/build or -DTether_DIR=<pkg dir>)")
     endif()
 else()
     message(STATUS "freetype2/harfbuzz/libpng/vulkan/shaderc not all found; "

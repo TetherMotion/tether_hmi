@@ -29,18 +29,28 @@ cd tether_hmi
 # glyb needs only its glm submodule (the rest of third_party is unused)
 git submodule update --init dependencies/glyb
 git -C dependencies/glyb submodule update --init third_party/glm
-cmake -B build
+cmake --preset default        # or: cmake -B build
 cmake --build build -j8
 ```
+
+`CMakePresets.json` provides three configure presets:
+
+| Preset | Tether package used | Build dir |
+|--------|--------------------|-----------|
+| `default` | auto: `../Tether/build` → `$TETHER_DIR` → installed | `build/` |
+| `tether-build` | `../Tether/build` explicitly | `build-tether/` |
+| `tether-install` | `~/.local/tether` | `build-install/` |
+
+Build with `cmake --build --preset <name>`.
 
 `hmi_remote` additionally needs Tether's IO libraries. With a sibling
 Tether checkout it is picked up automatically from `../Tether/build`
 (Tether exports its targets into the build tree). Otherwise install
-Tether and point at the package:
+Tether and use the `tether-install` preset (or `-DTether_DIR=`):
 
 ```bash
 cmake --install ~/dev/Tether/build --prefix ~/.local/tether
-cmake -B build -DTether_DIR=$HOME/.local/tether/lib/cmake/Tether
+cmake --preset tether-install
 ```
 
 ## Relationship to sibling repos

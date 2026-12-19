@@ -29,17 +29,31 @@ of the web⇄native parity contract whose source of truth lives in
 ## Build & test
 
 ```bash
-cmake -B build
+cmake --preset default           # CMakePresets.json: default /
+                                 # tether-build / tether-install
 cmake --build build -j8          # ≤ -j8, limited RAM
 ./build/bin/hmi_vulkan scene.json out.ppm --scale 2 --font /path/to.ttf
 ```
 
+- Presets pick the Tether package: `default` auto-detects
+  `../Tether/build` → `$TETHER_DIR` → installed package;
+  `tether-build` pins `../Tether/build`; `tether-install` pins
+  `~/.local/tether`.
+- `CMakeLists.txt` bootstraps `TetherModule.cmake` — the module helper
+  shipped by Tether (`cmake/TetherModule.cmake` in the Tether source
+  tree, `${Tether_DIR}/TetherModule.cmake` in its package). It provides
+  `tether_module_setup()` (C++23, `bin/`/`lib/` output dirs, ccache),
+  `tether_pick_variants()` (shared/static target pick), `tether_pkg_check()`
+  and `tether_lib_dir()` (BUILD_RPATH probe for imported Tether libs).
+  New Tether modules should reuse this pattern — see the header comment
+  in `Tether/cmake/TetherModule.cmake` for the canonical bootstrap.
 - Deps are optional and silently degrade: without freetype2/harfbuzz/
   libpng/vulkan/shaderc only `hmi_font_metrics` builds; without SDL2
   windowed mode is disabled; without Tether `hmi_remote` is skipped.
 - `hmi_remote` needs `find_package(Tether)`. A sibling `../Tether/build`
   is auto-detected (Tether exports targets into its build tree); an
-  installed package works via `-DTether_DIR=<prefix>/lib/cmake/Tether`.
+  installed package works via `-DTether_DIR=<prefix>/lib/cmake/Tether`
+  or the `tether-install` preset.
   Installed Tether shared libs carry `$ORIGIN` rpath, so transitive
   deps (slipspeed/automation/common) resolve on their own.
 - No test suite in this repo. Parity coverage lives in TetherWebUI:

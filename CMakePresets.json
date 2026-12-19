@@ -1,0 +1,41 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Auto (sibling Tether build)",
+      "description": "Auto-detects ../Tether/build, $TETHER_DIR, or an installed Tether package",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "tether-build",
+      "displayName": "Sibling Tether build tree",
+      "description": "Explicitly use ../Tether/build as the Tether package",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build-tether",
+      "cacheVariables": {
+        "Tether_DIR": "${sourceParentDir}/Tether/build"
+      }
+    },
+    {
+      "name": "tether-install",
+      "displayName": "Installed Tether package",
+      "description": "Use a Tether installed under ~/.local/tether",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build-install",
+      "cacheVariables": {
+        "Tether_DIR": "$env{HOME}/.local/tether/lib/cmake/Tether"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "default", "configurePreset": "default" },
+    { "name": "tether-build", "configurePreset": "tether-build" },
+    { "name": "tether-install", "configurePreset": "tether-install" }
+  ]
+}
